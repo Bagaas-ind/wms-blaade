@@ -1,135 +1,275 @@
-# WMS Blaade — Warehouse Management System
+# WMS Blaade
 
-WMS Blaade adalah aplikasi web untuk mengelola master data gudang, katalog produk, pergerakan stok, dan informasi lokasi penyimpanan. Proyek dibangun sebagai aplikasi Laravel dengan antarmuka Inertia.js + Vue 3.
+**Warehouse Management System** berbasis Laravel untuk mengelola data gudang, produk, pemasok, transaksi persediaan, serta perencanaan pengambilan barang (*picking list*).
 
-> **Status proyek: active development.** Fondasi transaksi stok, dashboard operasional, autentikasi API, dan perencanaan picking sudah dikembangkan. Alur gudang end-to-end belum dinyatakan siap produksi; lihat bagian [batasan saat ini](#batasan-yang-masih-harus-diselesaikan).
+WMS Blaade dikembangkan sebagai aplikasi web dengan pendekatan monolith Laravel dan antarmuka Vue melalui Inertia.js. Fokus pengembangan saat ini adalah membangun fondasi pencatatan stok yang konsisten dan alur operasional gudang yang dapat dikembangkan lebih lanjut.
+
+<p align="left">
+  <a href="https://github.com/Bagaas-ind/wms-blaade/actions/workflows/ci.yml">
+    <img src="https://github.com/Bagaas-ind/wms-blaade/actions/workflows/ci.yml/badge.svg" alt="WMS Quality Checks">
+  </a>
+</p>
+
+> **Status: Active Development** — Fondasi transaksi stok, dashboard, autentikasi endpoint API, dan penyusunan picking list telah tersedia. Aplikasi belum ditujukan untuk operasional produksi penuh. Lihat bagian [Status Pengembangan](#status-pengembangan).
+
+## Daftar Isi
+
+- [Fitur](#fitur)
+- [Teknologi](#teknologi)
+- [Gambaran Modul](#gambaran-modul)
+- [Alur dan Aturan Stok](#alur-dan-aturan-stok)
+- [Persyaratan](#persyaratan)
+- [Instalasi Lokal](#instalasi-lokal)
+- [Menjalankan Aplikasi](#menjalankan-aplikasi)
+- [Pengujian](#pengujian)
+- [API](#api)
+- [Status Pengembangan](#status-pengembangan)
+- [Keamanan](#keamanan)
+- [Kontribusi](#kontribusi)
+- [Lisensi](#lisensi)
+
+## Fitur
+
+- **Dashboard operasional** — ringkasan produk, kategori, pemasok, transaksi, tren transaksi, stok minimum, dan transaksi terbaru.
+- **Manajemen kategori** — mengelola kategori produk.
+- **Manajemen pemasok** — menyimpan dan mengelola data supplier.
+- **Manajemen produk** — data produk, SKU, harga, stok awal, dan batas stok minimum.
+- **Transaksi persediaan** — pencatatan barang masuk dan barang keluar beserta riwayat transaksi.
+- **Struktur lokasi gudang** — pemodelan lokasi bertingkat: warehouse, zone, rack, dan bin.
+- **Ringkasan kapasitas lokasi** — melihat informasi kapasitas bin melalui endpoint rak.
+- **Outbound picking planner** — menyusun rencana pengambilan barang dari satu atau beberapa bin berdasarkan ketersediaan stok.
 
 ## Teknologi
 
-- PHP 8.3+
-- Laravel 13
-- Inertia.js 2 dan Vue 3
-- Vite 8 dan Tailwind CSS
-- SQLite untuk pengembangan awal; database produksi dapat menggunakan MySQL/PostgreSQL yang didukung Laravel
-- Laravel Sanctum untuk autentikasi endpoint API
-
-## Modul
-
-| Modul | Fitur saat ini |
+| Bagian | Teknologi |
 | --- | --- |
-| Dashboard | Statistik produk, kategori, supplier, transaksi, tren transaksi 7 hari, stok minimum, transaksi terbaru |
-| Kategori | CRUD kategori produk |
-| Supplier | CRUD data pemasok |
-| Produk | CRUD master produk, SKU, harga, stok awal, batas stok minimum |
-| Transaksi | Barang masuk/keluar, pencarian, filter tanggal, riwayat dan cetak bukti transaksi |
-| Lokasi gudang | Struktur warehouse → zone → rack → bin dan ringkasan kapasitas bin |
-| Outbound planning | Data permintaan outbound dan endpoint penyusunan picking list berdasarkan stok di bin |
+| Backend | PHP 8.3+, Laravel 13 |
+| Frontend | Vue 3, Inertia.js 2 |
+| Styling | Tailwind CSS |
+| Build tool | Vite 8 |
+| Autentikasi API | Laravel Sanctum |
+| Database | SQLite untuk pengembangan; database lain yang didukung Laravel dapat dikonfigurasi |
+| Automated checks | GitHub Actions, PHPUnit, Laravel Pint |
 
-## Aturan stok
+## Gambaran Modul
 
-- Stok awal produk yang lebih besar dari nol dicatat sebagai transaksi inbound pembukaan.
-- Perubahan stok setelah produk dibuat dilakukan melalui transaksi, bukan dengan mengedit kolom stok secara langsung.
-- Pencatatan inbound/outbound dan pembaruan stok produk dijalankan dalam database transaction.
-- Baris produk dikunci saat transaksi diproses agar dua permintaan outbound yang bersamaan tidak membaca saldo stok yang sama.
-- Penghapusan produk ditolak jika produk sudah memiliki riwayat transaksi atau penempatan bin.
-- Picking list dapat mengambil kebutuhan barang dari beberapa bin dan menyusun urutan berdasarkan sequence rak. Jika stok pada bin tidak cukup, endpoint mengembalikan detail kekurangan alih-alih menghasilkan daftar parsial.
+| Modul | Cakupan saat ini |
+| --- | --- |
+| Dashboard | Statistik operasional, tren transaksi 7 hari, stok minimum, transaksi terbaru |
+| Kategori | Pengelolaan data kategori |
+| Supplier | Pengelolaan data pemasok |
+| Produk | Pengelolaan master produk dan stok awal |
+| Transaksi | Pencatatan inbound/outbound dan riwayat transaksi |
+| Lokasi | Model warehouse → zone → rack → bin dan ringkasan kapasitas |
+| Outbound planning | Penyusunan picking list berdasarkan saldo stok di bin |
 
-## Menjalankan secara lokal
+## Alur dan Aturan Stok
 
-### Persyaratan
+Beberapa aturan penting yang sudah diterapkan pada fondasi transaksi:
 
-- PHP 8.3+
+1. Stok awal produk dicatat sebagai transaksi inbound pembukaan.
+2. Perubahan stok dilakukan melalui transaksi persediaan, bukan dengan mengubah saldo produk secara langsung.
+3. Pencatatan transaksi dan pembaruan stok produk dilakukan dalam database transaction.
+4. Baris produk dikunci saat transaksi diproses untuk mengurangi risiko dua transaksi bersamaan menggunakan saldo yang sama.
+5. Produk yang memiliki riwayat transaksi atau penempatan bin tidak dapat dihapus sembarangan.
+6. Picking planner dapat membagi kebutuhan barang ke beberapa bin.
+7. Jika stok bin tidak mencukupi, endpoint picking list mengembalikan informasi kekurangan dan tidak membuat rencana parsial.
+
+**Catatan arsitektur:** saldo agregat pada produk dan kuantitas pada `bin_product` belum sepenuhnya disatukan dalam satu sumber kebenaran. Karena itu, keduanya belum boleh dianggap selalu identik. Rekonsiliasi stok berbasis lokasi menjadi pekerjaan pengembangan prioritas.
+
+## Persyaratan
+
+Pastikan perangkat pengembangan memiliki:
+
+- PHP **8.3 atau lebih baru**
 - Composer 2
-- Node.js 22 atau lebih baru
+- Node.js **22 atau lebih baru**
 - npm
-- SQLite atau database lain yang didukung Laravel
+- Ekstensi PHP dan driver database yang sesuai dengan konfigurasi Laravel
 
-### Instalasi
+## Instalasi Lokal
 
-\`\`\`bash
+### 1. Clone repository
+
+```bash
 git clone https://github.com/Bagaas-ind/wms-blaade.git
 cd wms-blaade
+```
+
+### 2. Install dependency backend
+
+```bash
 composer install
-\`\`\`
+```
 
-Buat file environment:
+### 3. Siapkan environment
 
-PowerShell:
+Windows PowerShell:
 
-\`\`\`powershell
+```powershell
 Copy-Item .env.example .env
-\`\`\`
+```
 
 Windows CMD:
 
-\`\`\`cmd
+```cmd
 copy .env.example .env
-\`\`\`
+```
 
 macOS/Linux:
 
-\`\`\`bash
+```bash
 cp .env.example .env
-\`\`\`
+```
 
-Buat application key dan database SQLite bila memakai konfigurasi default:
+### 4. Siapkan database
 
-\`\`\`bash
+Untuk pengembangan menggunakan SQLite, buat file database jika belum tersedia:
+
+```bash
+```
+
+Windows PowerShell:
+
+```powershell
+New-Item -ItemType File -Force database/database.sqlite
+```
+
+macOS/Linux:
+
+```bash
+touch database/database.sqlite
+```
+
+Pastikan konfigurasi `DB_CONNECTION` dan `DB_DATABASE` pada file `.env` mengarah ke database yang digunakan.
+
+### 5. Generate application key dan jalankan migration
+
+```bash
 php artisan key:generate
-\`\`\`
-
-Pastikan file database sesuai konfigurasi \`DB_DATABASE\`, lalu jalankan:
-
-\`\`\`bash
 php artisan migrate --seed
-npm install
+```
+
+### 6. Install dependency frontend dan build
+
+```bash
+npm ci
 npm run build
+```
+
+## Menjalankan Aplikasi
+
+Untuk menjalankan lingkungan pengembangan:
+
+```bash
 composer run dev
-\`\`\`
+```
 
-## Pemeriksaan kualitas
+Jika ingin menjalankan proses secara terpisah, gunakan terminal berbeda:
 
-\`\`\`bash
+```bash
+php artisan serve
+```
+
+```bash
+npm run dev
+```
+
+Buka alamat lokal yang ditampilkan oleh Laravel development server pada browser.
+
+## Pengujian
+
+Jalankan automated test:
+
+```bash
 php artisan test
-vendor/bin/pint --test
-npm run build
-\`\`\`
+```
 
-GitHub Actions menjalankan automated tests, pemeriksaan format PHP, dan production build pada push serta pull request ke branch \`main\`. Periksa tab Actions untuk status terbaru; status CI tidak diasumsikan lulus hanya karena workflow sudah tersedia.
+Periksa format kode PHP:
+
+```bash
+vendor/bin/pint --test
+```
+
+Build frontend untuk memastikan aset produksi dapat dibuat:
+
+```bash
+npm run build
+```
+
+### Continuous Integration
+
+Workflow GitHub Actions pada `.github/workflows/ci.yml` menjalankan:
+
+- PHPUnit/Laravel feature tests.
+- Pemeriksaan format PHP pada file yang dipelihara dalam cakupan workflow.
+- Instalasi dependency frontend.
+- Production build menggunakan Vite.
+
+Lihat tab [GitHub Actions](https://github.com/Bagaas-ind/wms-blaade/actions) untuk hasil pemeriksaan terbaru. Badge di bagian atas README menunjukkan status workflow.
 
 ## API
 
-Endpoint API gudang menggunakan middleware \`auth:sanctum\`. Untuk aplikasi SPA berbasis session, middleware stateful Sanctum diaktifkan pada bootstrap Laravel.
+Endpoint API berikut dilindungi middleware `auth:sanctum`.
 
-| Method | Endpoint | Keterangan |
+| Method | Endpoint | Fungsi |
 | --- | --- | --- |
-| GET | \`/api/racks\` | Ringkasan kapasitas bin |
-| GET | \`/api/outbound/{id}/picking-list\` | Rencana pengambilan barang berdasarkan stok bin |
+| `GET` | `/api/racks` | Mengambil ringkasan kapasitas lokasi rak/bin |
+| `GET` | `/api/outbound/{id}/picking-list` | Membuat rencana pengambilan barang berdasarkan stok bin |
 
-Endpoint picking list saat ini hanya menyusun rencana pengambilan. Proses konfirmasi picking, pengurangan stok per bin, dispatch, dan pembatalan outbound belum menjadi alur operasional lengkap.
+Endpoint picking list saat ini merupakan **perencana pengambilan**, bukan proses outbound yang menyelesaikan pengeluaran stok. Konfirmasi picking, reservasi, dispatch, dan pembatalan belum tersedia sebagai satu workflow lengkap.
 
-## Batasan yang masih harus diselesaikan
+## Status Pengembangan
 
-- **Rekonsiliasi stok produk dan stok bin:** saldo produk dan kuantitas pada pivot \`bin_product\` belum dikelola oleh satu ledger lokasi yang sama. Jangan menganggap angka pada dua sumber ini otomatis selalu sama.
-- **Inbound berbasis lokasi:** penerimaan barang belum memiliki workflow lengkap untuk memilih bin, memvalidasi kapasitas, dan memperbarui saldo lokasi.
-- **Outbound end-to-end:** permintaan, picking confirmation, reservasi stok, dispatch, dan pembatalan belum tersedia sebagai satu workflow lengkap.
-- **Master lokasi:** model dan struktur tabel warehouse/zone/rack/bin sudah ada, tetapi UI CRUD dan aturan pemindahan stok antarlokasi masih perlu dibangun.
-- **Role dan permission:** saat ini autentikasi tersedia, tetapi pembagian hak akses admin, supervisor, dan operator belum diterapkan secara granular.
-- **Audit trail:** riwayat transaksi stok tersedia, tetapi audit perubahan master data, perpindahan bin, dan aksi administratif masih perlu ditambahkan.
-- **Operasional produksi:** perlu pengujian beban, backup/restore, logging/monitoring, kebijakan retensi, dan review keamanan sebelum dipakai untuk data gudang sungguhan.
+WMS Blaade masih dalam tahap pengembangan aktif. Berikut gambaran cakupan saat ini dan pekerjaan yang masih diperlukan.
+
+### Sudah tersedia
+
+- Fondasi master data kategori, supplier, dan produk.
+- Pencatatan transaksi inbound dan outbound pada saldo produk.
+- Validasi agar transaksi outbound tidak membuat stok produk negatif.
+- Dashboard dengan data operasional.
+- Model struktur lokasi warehouse, zone, rack, dan bin.
+- Endpoint ringkasan kapasitas lokasi.
+- Fondasi outbound picking list dengan alokasi dari beberapa bin.
+- Proteksi autentikasi pada endpoint API gudang.
+- Automated tests dan workflow CI.
+
+### Dalam pengembangan / belum lengkap
+
+- **Rekonsiliasi stok per bin:** menyatukan saldo produk dan saldo lokasi agar memiliki sumber kebenaran yang konsisten.
+- **Inbound receiving:** penerimaan barang, pemilihan bin tujuan, validasi kapasitas, dan pembaruan stok lokasi.
+- **Outbound end-to-end:** pembuatan permintaan, reservasi, konfirmasi picking, pengurangan stok per bin, dispatch, dan pembatalan.
+- **Master lokasi:** antarmuka CRUD warehouse, zone, rack, dan bin serta proses perpindahan stok.
+- **Role dan permission:** pemisahan hak akses admin, supervisor, dan operator.
+- **Audit trail:** pencatatan perubahan master data, perpindahan stok, dan aktivitas administratif.
+- **Kesiapan produksi:** pengujian beban, backup/restore, monitoring, logging, dan review keamanan.
+
+Jangan gunakan aplikasi ini sebagai satu-satunya catatan persediaan gudang produksi sebelum pekerjaan kritis di atas diselesaikan dan diuji pada lingkungan yang sesuai.
 
 ## Keamanan
 
-- Jangan commit \`.env\`, kredensial, token, atau data operasional.
-- Jangan gunakan akun seed untuk deployment produksi.
-- Batasi akses aplikasi melalui autentikasi dan tambahkan role/permission sebelum dipakai banyak operator.
-- Lakukan backup database dan uji prosedur pemulihan secara berkala.
-- Laporkan temuan keamanan secara privat kepada maintainer.
+- Jangan commit file `.env`, password, token, API key, atau data operasional.
+- Ganti seluruh kredensial dan konfigurasi default sebelum deployment.
+- Jangan gunakan data seed sebagai data operasional produksi.
+- Terapkan role dan permission sebelum memberikan akses kepada banyak pengguna.
+- Siapkan backup database dan uji proses pemulihannya.
+- Laporkan kerentanan keamanan secara privat kepada maintainer, bukan dengan mempublikasikan detail eksploitasi.
+
+## Kontribusi
+
+Kontribusi, laporan bug, dan saran pengembangan sangat dipersilakan.
+
+1. Fork repository.
+2. Buat branch baru untuk perubahan.
+3. Sertakan test untuk perubahan perilaku jika memungkinkan.
+4. Jalankan test dan pemeriksaan build sebelum mengirim pull request.
+5. Jelaskan tujuan perubahan dan dampaknya pada alur persediaan.
 
 ## Lisensi
 
-Belum ada file lisensi proyek pada repository ini. Jangan mengasumsikan proyek dapat digunakan ulang atau didistribusikan dengan lisensi open-source sebelum lisensi ditetapkan.
+File lisensi terpisah belum tersedia pada repository. Walaupun metadata Composer saat ini mencantumkan MIT, ketentuan penggunaan dan redistribusi proyek sebaiknya dianggap belum ditetapkan sampai file lisensi resmi ditambahkan.
 
 ---
 
-Maintained by [Bagaas-ind](https://github.com/Bagaas-ind).
+Dikembangkan dan dipelihara oleh **[Bagaas-ind](https://github.com/Bagaas-ind)**.
