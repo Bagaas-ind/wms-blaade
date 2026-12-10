@@ -4,17 +4,29 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Bin extends Model
 {
     use HasFactory;
 
-    // Ini yang tadi kita tambahkan
     protected $fillable = ['rack_id', 'code', 'capacity'];
 
-    // Ini relasi dari langkah sebelumnya
-    public function products()
+    protected function casts(): array
     {
-        return $this->belongsToMany(Product::class)->withPivot('quantity')->withTimestamps();
+        return ['capacity' => 'integer'];
+    }
+
+    public function rack(): BelongsTo
+    {
+        return $this->belongsTo(Rack::class);
+    }
+
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class)
+            ->withPivot('quantity')
+            ->withTimestamps();
     }
 }
