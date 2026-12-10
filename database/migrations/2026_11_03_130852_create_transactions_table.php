@@ -1,23 +1,30 @@
 <?php
 
-namespace App\Models;
+use Illuminate\\Database\\Migrations\\Migration;
+use Illuminate\\Database\\Schema\\Blueprint;
+use Illuminate\\Support\\Facades\\Schema;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-
-class Transaction extends Model
+return new class extends Migration
 {
-    use HasFactory;
-
-    protected $guarded = ['id'];
-
-    public function product()
+    public function up(): void
     {
-        return $this->belongsTo(Product::class);
+        Schema::create('transactions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('product_id')->constrained()->restrictOnDelete();
+            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            $table->enum('type', ['in', 'out']);
+            $table->unsignedInteger('quantity');
+            $table->date('date');
+            $table->text('note')->nullable();
+            $table->timestamps();
+
+            $table->index(['product_id', 'date']);
+            $table->index(['type', 'date']);
+        });
     }
 
-    public function user()
+    public function down(): void
     {
-        return $this->belongsTo(User::class);
+        Schema::dropIfExists('transactions');
     }
-}
+};
