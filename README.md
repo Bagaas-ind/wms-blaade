@@ -1,58 +1,121 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# WMS — Warehouse Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web manajemen gudang berbasis Laravel dengan antarmuka Inertia + Vue. Repository ini berisi fondasi pengelolaan master data gudang, produk, supplier, kategori, lokasi/bin, dan transaksi stok masuk/keluar.
 
-## About Laravel
+> **Status:** pengembangan / prototipe. Dokumentasi ini menjelaskan struktur dan alur yang tampak pada source saat ini; bukan pernyataan bahwa seluruh proses gudang sudah siap digunakan di lingkungan produksi.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Teknologi
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.3+
+- Laravel 13
+- Inertia.js 2
+- Vue 3
+- Vite 8
+- Tailwind CSS
+- Database default pada `.env.example`: SQLite (dapat disesuaikan melalui konfigurasi Laravel)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Modul yang terlihat pada source
 
-## Learning Laravel
+- **Dashboard:** ringkasan jumlah produk, kategori, supplier, transaksi, indikator stok minimum, dan transaksi terbaru.
+- **Kategori:** pengelompokan produk.
+- **Supplier:** data pemasok.
+- **Produk:** data barang dan informasi stok.
+- **Transaksi:** pencatatan stok masuk (`in`) dan stok keluar (`out`), pencarian, filter tanggal, dan paginasi.
+- **Rack/Bin:** endpoint pembacaan kapasitas bin dan estimasi tingkat keterisian berdasarkan relasi produk-bin.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Alur transaksi yang tersedia memvalidasi produk, tipe transaksi, kuantitas, tanggal, dan ketersediaan stok sebelum menambah atau mengurangi stok produk.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Menjalankan secara lokal
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### Persyaratan
 
-## Agentic Development
+- PHP 8.3 atau lebih baru
+- Composer
+- Node.js dan npm
+- SQLite atau database lain yang didukung Laravel
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Instalasi
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/Bagaas-ind/wms-blaade.git
+cd wms-blaade
+composer install
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Salin environment file:
 
-## Contributing
+PowerShell:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```powershell
+Copy-Item .env.example .env
+```
 
-## Code of Conduct
+Windows CMD:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```cmd
+copy .env.example .env
+```
 
-## Security Vulnerabilities
+macOS / Linux:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+cp .env.example .env
+```
 
-## License
+Buat application key dan siapkan database SQLite bila menggunakan konfigurasi default:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan key:generate
+```
+
+Pastikan file database SQLite tersedia sesuai nilai `DB_DATABASE` pada `.env`, lalu jalankan:
+
+```bash
+php artisan migrate --seed
+npm install
+npm run build
+composer run dev
+```
+
+Buka URL lokal yang ditampilkan oleh perintah development. Untuk menggunakan MySQL, ubah `DB_CONNECTION`, host, port, nama database, username, dan password di `.env` sebelum menjalankan migration.
+
+## Pemeriksaan
+
+```bash
+php artisan test
+./vendor/bin/pint --test
+npm run build
+```
+
+Jalankan pemeriksaan tersebut setelah perubahan. Status lolos belum diklaim dalam dokumentasi ini; hasil harus diverifikasi pada environment lokal/CI.
+
+## Struktur penting
+
+```text
+app/
+  Http/Controllers/   Controller aplikasi
+  Models/             Model domain
+database/
+  migrations/         Struktur tabel
+  seeders/            Data awal pengembangan
+resources/js/Pages/   Halaman Inertia + Vue
+routes/               Route web dan API
+tests/                Pengujian Laravel
+```
+
+## Batasan dan pekerjaan lanjutan
+
+- `OutboundController` saat ini masih berupa placeholder; jangan menganggap modul outbound terpisah sudah selesai hanya dari nama filenya.
+- Sebelum penggunaan operasional, transaksi stok perlu ditinjau untuk konsistensi konkurensi (database transaction dan row locking), audit trail, serta validasi otorisasi.
+- Perlu pengujian integrasi untuk mencegah stok negatif ketika beberapa transaksi keluar terjadi bersamaan.
+- Perlu kebijakan role/permission yang eksplisit untuk membatasi pengelolaan master data dan transaksi.
+- Perlu validasi kapasitas bin saat pemindahan stok, aturan satuan, dan rekonsiliasi stok fisik.
+- Seeder bawaan berisi akun contoh pengembangan; tinjau dan ganti sebelum deployment. Jangan memakai data atau kredensial development di produksi.
+
+## Keamanan
+
+Jangan commit file `.env`, kredensial database, token, atau data gudang milik organisasi. Gunakan `.env.example` hanya untuk nama variabel dan nilai placeholder. Laporkan kerentanan secara privat kepada maintainer, bukan dengan memublikasikan data sensitif pada issue.
+
+## Lisensi
+
+Periksa file `LICENSE` atau metadata lisensi repository sebelum menggunakan ulang atau mendistribusikan proyek.
