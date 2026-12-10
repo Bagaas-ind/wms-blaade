@@ -29,21 +29,14 @@ jobs:
         run: |
           cp .env.example .env
           touch database/database.sqlite
-          php artisan key:generate
 
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Run database migrations
-        env:
-          DB_CONNECTION: sqlite
-          DB_DATABASE: database/database.sqlite
-        run: php artisan migrate --force
+      - name: Generate application key
+        run: php artisan key:generate
 
       - name: Run feature and unit tests
-        env:
-          DB_CONNECTION: sqlite
-          DB_DATABASE: database/database.sqlite
         run: php artisan test
 
       - name: Check PHP formatting
@@ -55,6 +48,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup PHP for Ziggy package
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      - name: Prepare Laravel environment
+        run: cp .env.example .env
+
+      - name: Install Laravel dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Setup Node
         uses: actions/setup-node@v4
