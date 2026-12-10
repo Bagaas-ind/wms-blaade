@@ -19,7 +19,7 @@ class InventoryTransactionTest extends TestCase
 
         return Product::create([
             'category_id' => $category->id,
-            'sku' => 'SKU-' . fake()->unique()->numerify('#####'),
+            'sku' => 'SKU-'.fake()->unique()->numerify('#####'),
             'name' => 'Produk Uji',
             'stock' => $stock,
             'min_stock' => 2,
