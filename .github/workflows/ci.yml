@@ -40,7 +40,28 @@ jobs:
         run: php artisan test
 
       - name: Check PHP formatting
-        run: vendor/bin/pint --test
+        run: >-
+          vendor/bin/pint --test
+          app/Http/Controllers/ProductController.php
+          app/Http/Controllers/TransactionController.php
+          app/Http/Controllers/OutboundController.php
+          app/Http/Controllers/RackController.php
+          app/Models/Product.php
+          app/Models/Transaction.php
+          app/Models/OutboundRequest.php
+          app/Models/OutboundRequestItem.php
+          app/Models/Bin.php
+          app/Models/Rack.php
+          app/Models/Zone.php
+          app/Models/Warehouse.php
+          bootstrap/app.php
+          database/migrations/2026_11_03_130852_create_transactions_table.php
+          database/migrations/2026_12_10_000001_add_outbound_workflow.php
+          routes/web.php
+          routes/api.php
+          tests/TestCase.php
+          tests/Feature/InventoryTransactionTest.php
+          tests/Feature/OutboundPickingListTest.php
 
   frontend:
     name: Frontend production build
