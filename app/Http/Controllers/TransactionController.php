@@ -2,35 +2,42 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Transaction;
 use App\Models\Product;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 class TransactionController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Transaction::with(['product', 'user']);
+        $query = Transaction::query()->with(['product', 'user']);
 
-        if ($request->search) {
-            $query->where(function($q) use ($request) {
-                $q->where('note', 'like', '%' . $request->search . '%')
-                  ->orWhereHas('product', function($q2) use ($request) {
-                      $q2->where('name', 'like', '%' . $request->search . '%');
-                  });
+        if ($request->filled('search')) {
+            $search = trim($request->string('search')->toString());
+
+            $query->where(function ($builder) use ($search) {
+                $builder->where('note', 'like', "%{$search}%")
+                    ->orWhereHas('product', function ($productQuery) use ($search) {
+                        $productQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('sku', 'like', "%{$search}%");
+                    });
             });
         }
 
-        if ($request->start_date && $request->end_date) {
-            $query->whereBetween('date', [$request->start_date, $request->end_date]);
+        if ($request->filled('start_date')) {
+            $query->whereDate('date', '>=', $request->input('start_date'));
         }
 
-        $transactions = $query->latest()->paginate(10)->withQueryString();
-        
+        if ($request->filled('end_date')) {
+            $query->whereDate('date', '<=', $request->input('end_date'));
+        }
+
         return Inertia::render('Transactions/Index', [
-            'transactions' => $transactions,
+            'transactions' => $query->orderByDesc('date')->orderByDesc('id')->paginate(15)->withQueryString(),
             'filters' => $request->only(['search', 'start_date', 'end_date']),
         ]);
     }
@@ -38,41 +45,54 @@ class TransactionController extends Controller
     public function create()
     {
         return Inertia::render('Transactions/Create', [
-            'products' => Product::all()
+            'products' => Product::query()
+                ->select(['id', 'sku', 'name', 'stock'])
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'type' => 'required|in:in,out',
-            'quantity' => 'required|integer|min:1',
-            'date' => 'required|date',
-            'note' => 'nullable|string'
+        $validated = $request->validate([
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'type' => ['required', 'in:in,out'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000000'],
+            'date' => ['required', 'date'],
+            'note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $product = Product::findOrFail($request->product_id);
+        DB::transaction(function () use ($validated) {
+            // Lock the product row so concurrent outbound requests cannot overspend stock.
+            $product = Product::query()
+                ->whereKey($validated['product_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($request->type == 'out' && $product->stock < $request->quantity) {
-            return back()->withErrors(['quantity' => 'Stok tidak mencukupi! Sisa stok saat ini: ' . $product->stock])->withInput();
-        }
+            if ($validated['type'] === 'out' && $product->stock < $validated['quantity']) {
+                throw ValidationException::withMessages([
+                    'quantity' => "Stok tidak mencukupi. Stok tersedia: {$product->stock}.",
+                ]);
+            }
 
-        Transaction::create([
-            'product_id' => $request->product_id,
-            'user_id' => Auth::id(),
-            'type' => $request->type,
-            'quantity' => $request->quantity,
-            'date' => $request->date,
-            'note' => $request->note,
-        ]);
+            Transaction::create([
+                'product_id' => $product->id,
+                'user_id' => Auth::id(),
+                'type' => $validated['type'],
+                'quantity' => $validated['quantity'],
+                'date' => $validated['date'],
+                'note' => $validated['note'] ?? null,
+            ]);
 
-        if ($request->type == 'in') {
-            $product->increment('stock', $request->quantity);
-        } else {
-            $product->decrement('stock', $request->quantity);
-        }
+            $delta = $validated['type'] === 'in'
+                ? $validated['quantity']
+                : -$validated['quantity'];
 
-        return redirect()->route('transactions.index')->with('success', 'Transaksi berhasil diproses! Stok telah diperbarui.');
+            $product->update(['stock' => $product->stock + $delta]);
+        }, attempts: 3);
+
+        return redirect()
+            ->route('transactions.index')
+            ->with('success', 'Transaksi berhasil disimpan dan stok telah diperbarui.');
     }
 }
