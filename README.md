@@ -124,10 +124,7 @@ cp .env.example .env
 
 ### 4. Siapkan database
 
-Untuk pengembangan menggunakan SQLite, buat file database jika belum tersedia:
-
-```bash
-```
+Untuk pengembangan menggunakan SQLite, buat file database jika belum tersedia.
 
 Windows PowerShell:
 
