@@ -20,12 +20,21 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    $weeklyTransactions = collect(range(6, 0))->map(function (int $daysAgo) {
-        $date = now()->subDays($daysAgo);
+    $today = now();
+    $startDate = $today->copy()->subDays(6)->toDateString();
+    $endDate = $today->toDateString();
+    $transactionCounts = Transaction::query()
+        ->selectRaw('date, COUNT(*) as total')
+        ->whereBetween('date', [$startDate, $endDate])
+        ->groupBy('date')
+        ->pluck('total', 'date');
+
+    $weeklyTransactions = collect(range(6, 0))->map(function (int $daysAgo) use ($today, $transactionCounts) {
+        $date = $today->copy()->subDays($daysAgo);
 
         return [
             'label' => $date->translatedFormat('D'),
-            'total' => Transaction::query()->whereDate('date', $date->toDateString())->count(),
+            'total' => (int) $transactionCounts->get($date->toDateString(), 0),
         ];
     });
 
