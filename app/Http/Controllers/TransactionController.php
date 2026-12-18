@@ -14,10 +14,16 @@ class TransactionController extends Controller
 {
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+
         $query = Transaction::query()->with(['product', 'user']);
 
-        if ($request->filled('search')) {
-            $search = trim($request->string('search')->toString());
+        if (!empty($filters['search'])) {
+            $search = trim(trim($filters['search']));
 
             $query->where(function ($builder) use ($search) {
                 $builder->where('note', 'like', "%{$search}%")
@@ -28,17 +34,17 @@ class TransactionController extends Controller
             });
         }
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('date', '>=', $request->input('start_date'));
+        if (!empty($filters['start_date'])) {
+            $query->whereDate('date', '>=', $filters['start_date']);
         }
 
-        if ($request->filled('end_date')) {
-            $query->whereDate('date', '<=', $request->input('end_date'));
+        if (!empty($filters['end_date'])) {
+            $query->whereDate('date', '<=', $filters['end_date']);
         }
 
         return Inertia::render('Transactions/Index', [
             'transactions' => $query->orderByDesc('date')->orderByDesc('id')->paginate(15)->withQueryString(),
-            'filters' => $request->only(['search', 'start_date', 'end_date']),
+            'filters' => $filters,
         ]);
     }
 
