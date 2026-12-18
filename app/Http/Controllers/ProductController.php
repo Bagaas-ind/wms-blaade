@@ -15,23 +15,28 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+        ]);
+
         $query = Product::query()->with(['category', 'supplier']);
 
-        if ($request->filled('search')) {
-            $search = trim($request->string('search')->toString());
+        if (!empty($filters['search'])) {
+            $search = trim(trim($filters['search']));
             $query->where(function ($builder) use ($search) {
                 $builder->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%");
             });
         }
 
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->integer('category_id'));
+        if (!empty($filters['category_id'])) {
+            $query->where('category_id', $filters['category_id']);
         }
 
         return Inertia::render('Products/Index', [
             'products' => $query->orderBy('name')->paginate(15)->withQueryString(),
-            'filters' => $request->only(['search', 'category_id']),
+            'filters' => $filters,
             'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
