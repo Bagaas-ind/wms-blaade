@@ -12,3 +12,14 @@ These are domain rules that should remain true across product, inbound, outbound
 8. Authorization must be checked on the server for every stock mutation.
 
 Use these invariants when reviewing service-layer logic, database transactions, and automated tests.
+
+## Transaction review cases
+
+Cover these cases in the inventory test suite:
+- Two concurrent outbound requests compete for the final available units.
+- A database error occurs between movement creation and balance update.
+- A client retries after a timeout even though the first request may have committed.
+- A picking reservation is cancelled or partially fulfilled.
+- An unauthorized user attempts to adjust stock directly.
+
+The expected result is one consistent inventory history and balance. A failed operation must not leave a movement without its balance effect, or a balance change without its corresponding movement.
